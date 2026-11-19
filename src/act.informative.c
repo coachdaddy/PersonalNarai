@@ -1420,12 +1420,15 @@ void do_wizhelp(struct char_data *ch, char *argument, int cmd)
 	
 	if (IS_NPC(ch))
 		return;
-	send_to_char("The following privileged commands are available:\n\r", ch);
 	*buf = '\0';
 
+	/* 제목은 버퍼에만 넣는다(send_to_char로도 보내 두 번 나오던 것 수정), 2026-11-19 */
 	len += snprintf(buf + len, sizeof(buf) - len, "The following privileged commands are available:\n\r");
 
 	for (no = 1, i = 0; *command[i] != '\n'; i++) {
+		/* 막아 둔 명령(do_disabled)은 목록에서 뺀다, 2026-11-19 */
+		if (cmd_info[i + 1].command_pointer == do_disabled)
+			continue;
 		is_wizcmd = 1;
 		for (j = 0; j < 4; j++) {
 			if ((GET_LEVEL(ch) < cmd_info[i + 1].minimum_level[j]) ||
