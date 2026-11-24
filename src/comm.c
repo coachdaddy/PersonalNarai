@@ -269,7 +269,7 @@ void game_loop(int s)
 		/* process_commands; */
 		for (point = descriptor_list; point; point = next_to_process) {
 			next_to_process = point->next;
-			if ((--(point->wait) <= 0) && get_from_q(&point->input, comm)) {
+			if ((--(point->wait) <= 0) && get_from_q(&point->input, comm, sizeof(comm))) {
 				if (no_echo)
 					SEND_TO_Q("\n", point);
 				echo_telnet(point);
@@ -444,6 +444,8 @@ void game_loop(int s)
                 mudlog(buf);
             }
         }
+		/* 이번 펄스에 extract된 NPC를 여기서 해제한다(handler.c defer_free_char 참고), 2026-11-24 */
+		free_extracted_chars();
 		tics++;
 	}
 }
@@ -555,16 +557,26 @@ void record_player_number()
 *  general utility stuff (for local use)                   *
 ****************************************************************** */
 
-int get_from_q(struct txt_q *queue, char *dest)
+/* dest_size를 넘는 문자열은 잘라서 복사한다(예전엔 strcpy라 색상 코드를 길게 넣으면 스택이 넘쳤음), 2026-11-24 */
+int get_from_q(struct txt_q *queue, char *dest, size_t dest_size)
 {
 	struct txt_block *tmp;
+	size_t len;
 
 	/* Q empty? */
 	if (!queue->head)
 		return (0);
 
 	tmp = queue->head;
-	strcpy(dest, queue->head->text);
+	len = strlen(tmp->text);
+	if (len >= dest_size) {
+		len = dest_size - 1;
+		/* 한글(UTF-8) 글자 중간에서 자르지 않도록 뒤로 물린다 */
+		while (len > 0 && ((unsigned char)tmp->text[len] & 0xC0) == 0x80)
+			len--;
+	}
+	memcpy(dest, tmp->text, len);
+	dest[len] = '\0';
 	queue->head = queue->head->next;
 
 	free(tmp->text);
@@ -630,8 +642,8 @@ void flush_queues(struct descriptor_data *d)
 {
 	char dummy[MAX_STRING_LENGTH];
 
-	while (get_from_q(&d->output, dummy)) ;
-	while (get_from_q(&d->input, dummy)) ;
+	while (get_from_q(&d->output, dummy, sizeof(dummy))) ;
+	while (get_from_q(&d->input, dummy, sizeof(dummy))) ;
 }
 
 /* ******************************************************************
@@ -788,12 +800,13 @@ int unfriendly_domain(char *h)
 
 int process_output(struct descriptor_data *t)
 {
-	char i[MAX_STRING_LENGTH + 1];
+	/* 출력 큐에는 색상 변환 버퍼(MAX_STRING_LENGTH * 3)만큼 긴 문자열이 들어올 수 있어 크기를 맞춘다, 2026-11-24 */
+	char i[MAX_STRING_LENGTH * 3];
 
 	if (!t->prompt_mode && !t->connected)
 		if (write_to_descriptor(t->descriptor, "\n\r") < 0)
 			return (-1);
-	while (get_from_q(&t->output, i)) {
+	while (get_from_q(&t->output, i, sizeof(i))) {
 		if (t->snoop.snoop_by) {
 			write_to_q("% ", &t->snoop.snoop_by->desc->output);
 			write_to_q(i, &t->snoop.snoop_by->desc->output);

@@ -1273,6 +1273,7 @@ void nanny(struct descriptor_data *d, char *arg)
 				free(GET_NAME(d->character));
 				GET_NAME(d->character) = NULL;
 				close_socket(d);
+				return;	/* close_socket이 d와 캐릭터를 해제하므로 더 쓰면 안 된다, 2026-11-24 */
 			}
 			SEND_TO_Q("New character.\n\r", d);
 			no_echo = 1;

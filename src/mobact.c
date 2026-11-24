@@ -38,6 +38,7 @@ int check_stat(struct char_data *ch)
 				do_cast(ch, buf, 0);
 				return 1;
 			}
+			/* 아래 행동들도 몹을 죽게 할 수 있어(반사 피해 등) 매번 확인한다, 2026-11-24 */
 		}
 	}
 
@@ -48,6 +49,8 @@ void mobile_activity2(void)
 {
 	register struct char_data *ch;
 	for (ch = character_list; ch; ch = ch->next) {
+		if (ch->in_room == NOWHERE)	/* 이번 펄스에 사라진 몹, 2026-11-24 */
+			continue;
 		if (IS_NPC(ch) && GET_CLASS(ch) > 30) {
 			if (check_stat(ch))
 				continue;
@@ -95,7 +98,14 @@ void mobile_activity(void)
 		ch = tmp_ch;
 	}
 
+	/*
+	 * 루프 중에 몹이 죽거나 사라지면(특수 함수의 extract_char, 선공 중 반사 피해 등)
+	 * in_room이 NOWHERE가 된다. 메모리 해제는 펄스 끝으로 미뤄지므로 포인터는 유효하지만,
+	 * world[NOWHERE]를 쓰지 않도록 단계마다 확인하고 다음 몹으로 넘어간다, 2026-11-24
+	 */
 	for (ch = character_list; ch; ch = ch->next) {
+		if (ch->in_room == NOWHERE)
+			continue;
 		if (IS_MOB(ch)) {
 			/* Examine call for special procedure */
 			if (IS_SET(ch->specials.act, ACT_SPEC) && !no_specials) {
@@ -110,6 +120,8 @@ void mobile_activity(void)
                     
 					if ((*mob_index[ch->nr].func) (ch, 0, ""))
 						/*continue; */ ;
+					if (ch->in_room == NOWHERE)	/* 특수 함수가 몹을 없앴음 */
+						continue;
 				}
 			}
 			if (AWAKE(ch) && !(ch->specials.fighting)) {
@@ -156,6 +168,8 @@ void mobile_activity(void)
 					}
                 }
 				/* if can go */
+				if (ch->in_room == NOWHERE)	/* 이동 중 사라짐(데스트랩 등) */
+					continue;
 				if (IS_SET(ch->specials.act, ACT_AGGRESSIVE)) {
 					found = FALSE;
 					for (tmp_ch = world[ch->in_room].people; tmp_ch; tmp_ch = tmp_ch->next_in_room) {
@@ -195,7 +209,11 @@ void mobile_activity(void)
 				}	/* is aggressive */
 			}
 			/* If AWAKE(ch)   */
+			if (ch->in_room == NOWHERE)	/* 선공 중 반사 피해 등으로 죽음 */
+				continue;
 			if (check_stat(ch))
+				continue;
+			if (ch->in_room == NOWHERE)
 				continue;
 
 			switch (GET_CLASS(ch)) {
@@ -213,34 +231,35 @@ void mobile_activity(void)
 				break;
 			}
 
-			if (IS_SET(ch->specials.act, ACT_DRAGON)) {
+			/* 아래 행동들도 몹을 죽게 할 수 있어(반사 피해 등) 매번 사라졌는지 확인한다, 2026-11-24 */
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_DRAGON)) {
 				dragon(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_SHOOTER)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_SHOOTER)) {
 				shooter(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_FIGHTER)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_FIGHTER)) {
 				kickbasher(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_SPITTER)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_SPITTER)) {
 				spitter(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_PALADIN)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_PALADIN)) {
 				paladin(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_GUARD)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_GUARD)) {
 				cityguard(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_SUPERGUARD)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_SUPERGUARD)) {
 				superguard(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_RESCUER)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_RESCUER)) {
 				rescuer(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_HELPER)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_HELPER)) {
 				helper(ch, 0, "");
 			}
-			if (IS_SET(ch->specials.act, ACT_FINISH_BLOW)) {
+			if (ch->in_room != NOWHERE && IS_SET(ch->specials.act, ACT_FINISH_BLOW)) {
 				finisher(ch, 0, "");
 			}
 

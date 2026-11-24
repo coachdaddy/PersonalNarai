@@ -483,17 +483,31 @@ void point_update(void)
     struct obj_data *j, *next_thing, *jj, *next_thing2;
     char buf[100];
     
+    int gain;
+
     /* characters */
+    /*
+     * 재생량은 변수에 한 번만 받아서 더한다, 2026-11-24
+     * 예전 MIN(GET_HIT(i) + hit_gain(i), hit_limit(i))은 매크로라 hit_gain을 두 번 불렀다.
+     * hit_gain이 독 피해를 GET_HIT에 직접 빼므로, 최대치 미만이면 독 피해가 두 번 들어가고
+     * 최대치 근처면 hit_limit으로 덮어써져 독 피해가 사라졌다.
+     */
     for (i = character_list; i; i = next_dude) {
         next_dude = i->next;
         if (GET_POS(i) > POSITION_STUNNED) {
-            GET_HIT(i) = MIN(GET_HIT(i) + hit_gain(i), hit_limit(i));
-            GET_MANA(i) = MIN(GET_MANA(i) + mana_gain(i), mana_limit(i));
-            GET_MOVE(i) = MIN(GET_MOVE(i) + move_gain(i), move_limit(i));
+            gain = hit_gain(i);	/* 독 피해가 여기서 GET_HIT에 반영됨 */
+            GET_HIT(i) = MIN(GET_HIT(i) + gain, hit_limit(i));
+            gain = mana_gain(i);
+            GET_MANA(i) = MIN(GET_MANA(i) + gain, mana_limit(i));
+            gain = move_gain(i);
+            GET_MOVE(i) = MIN(GET_MOVE(i) + gain, move_limit(i));
         } else if (GET_POS(i) == POSITION_STUNNED) {
-            GET_HIT(i) = MIN(GET_HIT(i) + hit_gain(i), hit_limit(i));
-            GET_MANA(i) = MIN(GET_MANA(i) + mana_gain(i), mana_limit(i));
-            GET_MOVE(i) = MIN(GET_MOVE(i) + move_gain(i), move_limit(i));
+            gain = hit_gain(i);
+            GET_HIT(i) = MIN(GET_HIT(i) + gain, hit_limit(i));
+            gain = mana_gain(i);
+            GET_MANA(i) = MIN(GET_MANA(i) + gain, mana_limit(i));
+            gain = move_gain(i);
+            GET_MOVE(i) = MIN(GET_MOVE(i) + gain, move_limit(i));
             update_pos(i);
         } else if (GET_POS(i) == POSITION_INCAP)
             damage(i, i, 1, TYPE_SUFFERING);

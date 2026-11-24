@@ -970,6 +970,52 @@ void update_char_objects(struct char_data *ch)
 }
 
 /* Extract a ch completely from the world, and leave his stuff behind */
+/*
+ * extract_char로 빠진 NPC의 메모리 해제를 펄스 끝까지 미룬다, 2026-11-24
+ * 예전에는 extract_char 안에서 바로 free_char해서, 부른 쪽(die, hit의 반사 피해,
+ * mobile_activity의 특수 함수 등)이 돌아와 같은 포인터를 읽으면 해제된 메모리를 썼다.
+ * 이제 extract된 NPC는 in_room이 NOWHERE이고 fighting이 0인 채로 펄스 끝까지 남아 있으므로,
+ * 부른 쪽은 in_room == NOWHERE로 사라졌는지 확인할 수 있다.
+ * game_loop가 매 펄스 끝에 free_extracted_chars()를 부른다.
+ */
+static struct char_data **pending_free_chars = NULL;
+static int pending_free_count = 0;
+static int pending_free_cap = 0;
+
+void defer_free_char(struct char_data *ch)
+{
+    int i;
+
+    if (!ch)
+        return;
+    for (i = 0; i < pending_free_count; i++)
+        if (pending_free_chars[i] == ch)
+            return; /* 이미 해제 대기 중 */
+
+    if (pending_free_count >= pending_free_cap) {
+        int new_cap = pending_free_cap ? pending_free_cap * 2 : 64;
+        struct char_data **p = realloc(pending_free_chars, sizeof(*p) * new_cap);
+        if (!p) {
+            /* 메모리가 모자라면 예전처럼 바로 해제한다 */
+            mudlog("SYSERR: defer_free_char realloc failed, freeing immediately.");
+            free_char(ch);
+            return;
+        }
+        pending_free_chars = p;
+        pending_free_cap = new_cap;
+    }
+    pending_free_chars[pending_free_count++] = ch;
+}
+
+void free_extracted_chars(void)
+{
+    int i;
+
+    for (i = 0; i < pending_free_count; i++)
+        free_char(pending_free_chars[i]);
+    pending_free_count = 0;
+}
+
 void extract_char(struct char_data *ch, int drop_items)
 {
     struct obj_data *i;
@@ -1077,7 +1123,8 @@ void extract_char(struct char_data *ch, int drop_items)
     if (IS_NPC(ch)) {
         if (ch->nr > -1) /* if mobile */
             mob_index[ch->nr].number--;
-        free_char(ch);
+        /* 바로 free하지 않고 펄스 끝(free_extracted_chars)으로 미룬다, 2026-11-24 */
+        defer_free_char(ch);
         ch = NULL;
     }
 

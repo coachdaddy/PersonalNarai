@@ -222,7 +222,7 @@ void game_loop(int s);
 void transall(int room);
 void saveallplayers();
 void record_player_number();
-int get_from_q(struct txt_q *queue, char *dest);
+int get_from_q(struct txt_q *queue, char *dest, size_t dest_size);
 void write_to_q(char *txt, struct txt_q *queue);
 void send_to_q_color(const char *messg, struct descriptor_data *desc);
 struct timeval timediff(struct timeval *a, struct timeval *b);
@@ -406,6 +406,8 @@ void extract_obj(struct obj_data *obj);
 void update_object(struct obj_data *obj, int use);
 void update_char_objects(struct char_data *ch);
 void extract_char(struct char_data *ch, int drop_items);
+void defer_free_char(struct char_data *ch);	/* NPC 해제를 펄스 끝으로 미룸, 2026-11-24 */
+void free_extracted_chars(void);
 struct char_data *get_char_room_vis(struct char_data *ch, char *name);
 struct char_data *get_specific_vis(struct char_data *ch, char *name, int type);
 struct char_data *get_char_vis(struct char_data *ch, char *name);
