@@ -930,6 +930,18 @@ void do_return(struct char_data *ch, char *argument, int cmd)
 	} else {
 		send_to_char("You return to your originaly body.\n\r", ch);
 
+		/*
+		 * snoop 포인터는 캐릭터를 가리킨다. switch한 몹을 다른 신이 snoop하던 중에
+		 * return하면 그 신의 snooping이 desc 없는 몹을 가리킨 채 남아, 다시 snoop하거나
+		 * quit할 때 snooping->desc(NULL)를 읽어 서버가 죽었다. 원래 몸으로 옮긴다, 2026-11-25
+		 */
+		if (ch->desc->snoop.snoop_by && ch->desc->snoop.snoop_by->desc &&
+		    ch->desc->snoop.snoop_by->desc->snoop.snooping == ch)
+			ch->desc->snoop.snoop_by->desc->snoop.snooping = ch->desc->original;
+		if (ch->desc->snoop.snooping && ch->desc->snoop.snooping->desc &&
+		    ch->desc->snoop.snooping->desc->snoop.snoop_by == ch)
+			ch->desc->snoop.snooping->desc->snoop.snoop_by = ch->desc->original;
+
 		ch->desc->character = ch->desc->original;
 		ch->desc->original = 0;
 
@@ -1347,7 +1359,8 @@ void do_snoop(struct char_data *ch, char *argument, int cmd)
 		send_to_char("Busy already. \n\r", ch);
 		return;
 	}
-	diff = GET_LEVEL(victim) - GET_LEVEL(ch);
+	/* 몹에 switch한 신은 몹 레벨이 아니라 원래 캐릭터 레벨로 비교한다, 2026-11-25 */
+	diff = GET_LEVEL(victim->desc->original ? victim->desc->original : victim) - GET_LEVEL(ch);
 	if (diff >= 0) {
 		send_to_char("You failed.\n\r", ch);
 		return;
