@@ -420,7 +420,7 @@ int gbisland_carpie(struct char_data *ch, int cmd, char *arg)
 {
 	int room;
 	struct char_data *victim;
-	struct affected_type *af;
+	struct affected_type *af, *next_af;
 
 	if (cmd)
 		return FALSE;
@@ -432,7 +432,8 @@ int gbisland_carpie(struct char_data *ch, int cmd, char *arg)
 	for (victim = character_list; victim; victim = victim->next) {
 		if (victim->in_room == room) {
 			if (GET_POS(victim) == POSITION_SLEEPING) {
-				for (af = victim->affected; af; af = af->next) {
+				for (af = victim->affected; af; af = next_af) {
+					next_af = af->next;	/* affect_remove가 af를 해제한다, 2026-12-14 */
 					if (af->type == SPELL_SLEEP) {
 						affect_remove(victim, af);
 					}

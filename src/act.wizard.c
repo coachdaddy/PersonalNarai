@@ -393,7 +393,7 @@ void do_flick(struct char_data *ch, char *argument, int cmd)
 
 void do_force(struct char_data *ch, char *argument, int cmd)
 {
-	struct descriptor_data *i;
+	struct descriptor_data *i, *next_i;
 	struct char_data *vict;
 	char name[100], to_force[100], buf[200];
 	int diff;
@@ -428,11 +428,13 @@ void do_force(struct char_data *ch, char *argument, int cmd)
 			send_to_char("Force all's are a bad idea these days.\n\r", ch);
 			return;
 		}
-		for (i = descriptor_list; i; i = i->next)
+		for (i = descriptor_list; i; i = next_i) {
+			next_i = i->next;	/* quit을 시키면 i가 해제된다, 2026-12-14 */
 			if (i->character != ch && !i->connected) {
 				vict = i->character;
 				command_interpreter(vict, to_force);
 			}
+		}
 		send_to_char("Ok.\n\r", ch);
 	}
 }
@@ -682,7 +684,7 @@ void do_noaffect(struct char_data *ch, char *argument, int cmd)
 {
 	struct char_data *vict;
 	struct obj_data *dummy;
-	struct affected_type *hjp;
+	struct affected_type *hjp, *next_hjp;
 	char buf[MAX_INPUT_LENGTH];
 
 	if (IS_NPC(ch)) return;
@@ -701,8 +703,10 @@ void do_noaffect(struct char_data *ch, char *argument, int cmd)
 			    vict, TO_CHAR);
 		else {
 			send_to_char("You are normal again.\n\r", vict);
-			for (hjp = vict->affected; hjp; hjp = hjp->next)
+			for (hjp = vict->affected; hjp; hjp = next_hjp) {
+				next_hjp = hjp->next;	/* affect_remove가 hjp를 해제한다, 2026-12-14 */
 				affect_remove(vict, hjp);
+			}
 		}
 	}
 	send_to_char("Ok.\n\r", ch);
@@ -1537,10 +1541,9 @@ void perform_stat_char(struct char_data *ch, struct char_data *k, char *buf, siz
     SAFE_PRINTF("Class: %s  Level [%d] Alignment[%d]\n\r", sbuf2, k->player.level, k->specials.alignment);
 
     /* 시간 출력 안전하게 처리 */
-    t = k->player.time.birth;
-    SAFE_PRINTF("Birth: %.24s, Logon: ", ctime((time_t *)&t));
-    t = k->player.time.logon;
-    SAFE_PRINTF("%.24s", ctime((time_t *)&t));
+    /* int 변수를 time_t로 읽어 스택 4바이트를 더 읽던 것을 고침, 2026-12-14 */
+    SAFE_PRINTF("Birth: %.24s, Logon: ", ctime(&k->player.time.birth));
+    SAFE_PRINTF("%.24s", ctime(&k->player.time.logon));
 
     t = k->player.time.played;
     i = t % 86400;

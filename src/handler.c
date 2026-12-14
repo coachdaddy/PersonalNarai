@@ -408,6 +408,7 @@ void affect_join(struct char_data *ch, struct affected_type *af,
 			affect_remove(ch, hjp);
 			affect_to_char(ch, af);
 			found = TRUE;
+			break;	/* hjp는 해제됐으므로 hjp->next를 읽지 않고 나간다, 2026-12-14 */
 		}
 	}
 	if (!found)

@@ -326,7 +326,8 @@ char *color_liquid[] =
 	"white",
 	"yellow",
 	"golden",
-	"white"
+	"white",
+	"brown"		/* condition(19). 빠져 있어 look in으로 보면 표 밖을 읽었다, 2026-12-14 */
 };
 
 char *fullness[] =
