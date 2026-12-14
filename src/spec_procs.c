@@ -54,7 +54,8 @@ int guild(struct char_data *ch, int cmd, char *arg)
 		sprintf(buf2, "지금 %d 번 기술을 연마(practice)할 수 있습니다. \n\r", ch->specials.spells_to_learn);
 
 		send_to_char_han(buf, buf2, ch);
-		page_string(ch->desc, buf3, 0);
+		/* 1: 내용을 복사해 둔다. 0이면 사라진 지역 버퍼를 다음 쪽에서 읽는다, 2026-12-14 */
+		page_string(ch->desc, buf3, 1);
 		return (TRUE);
 	}
 

@@ -1496,7 +1496,8 @@ void spell_remove_poison(byte level, struct char_data *ch,
 	} else {
 		if ((obj->obj_flags.type_flag == ITEM_DRINKCON) ||
 		    (obj->obj_flags.type_flag == ITEM_FOOD)) {
-			INCREASE_SKILLED2(ch, victim, SPELL_REMOVE_POISON);
+			/* 물건에 걸면 victim이 NULL이라 서버가 죽었다, 2026-12-14 */
+			INCREASE_SKILLED2(ch, ch, SPELL_REMOVE_POISON);
 			obj->obj_flags.value[3] = 0;
 			act("The $p steams briefly.", FALSE, ch, obj, 0, TO_CHAR);
 		}

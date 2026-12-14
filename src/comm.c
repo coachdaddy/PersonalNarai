@@ -653,7 +653,7 @@ void flush_queues(struct descriptor_data *d)
 int init_socket(int port)
 {
 	int s;
-	char *opt;
+	int opt = 1;	/* 예전엔 초기화하지 않은 포인터를 넘겨 SO_REUSEADDR가 안 켜질 수 있었다, 2026-12-14 */
 	char hostname[MAX_HOSTNAME + 1];
 	struct sockaddr_in sa;
 	struct hostent *hp;

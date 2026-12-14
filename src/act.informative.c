@@ -113,7 +113,7 @@ void show_obj_to_char(struct obj_data *object, struct char_data *ch, int mode)
     }
 
 	strlcat(buffer, "\n\r", sizeof(buffer));
-	page_string(ch->desc, buffer, 0);
+	page_string(ch->desc, buffer, 1);	/* 지역 버퍼라 복사해 둔다, 2026-12-14 */
 }
 
 void list_obj_to_char(struct obj_data *list, struct char_data *ch, int mode,
@@ -572,6 +572,7 @@ void do_look(struct char_data *ch, char *argument, int cmd)
 					}
 					/* Search for extra descriptions in items */
 					/* Equipment Used */
+					/* 아이템 설명은 읽는 도중 아이템이 없어질 수 있어 복사해서 보여 준다(page_string의 1), 2026-12-14 */
 					if (!found) {
 						for (j = 0; j < MAX_WEAR && !found; j++) {
 							if (ch->equipment[j]) {
@@ -583,7 +584,7 @@ void do_look(struct char_data *ch, char *argument, int cmd)
 									    find_ex_description(arg2,
 												ch->equipment[j]->ex_description);
 									if (tmp_desc) {
-										page_string(ch->desc, tmp_desc, 0);
+										page_string(ch->desc, tmp_desc, 1);
 										found = TRUE;
 									}
 								}
@@ -600,7 +601,7 @@ void do_look(struct char_data *ch, char *argument, int cmd)
 								    find_ex_description(arg2,
 											tmp_object->ex_description);
 								if (tmp_desc) {
-									page_string(ch->desc, tmp_desc, 0);
+									page_string(ch->desc, tmp_desc, 1);
 									found = TRUE;
 								}
 							}
@@ -619,7 +620,7 @@ void do_look(struct char_data *ch, char *argument, int cmd)
 								    find_ex_description(arg2,
 											tmp_object->ex_description);
 								if (tmp_desc) {
-									page_string(ch->desc, tmp_desc, 0);
+									page_string(ch->desc, tmp_desc, 1);
 									found = TRUE;
 								}
 							}
@@ -1352,7 +1353,8 @@ void do_help(struct char_data *ch, char *argument, int cmd)
 					strlcat(buffer, buf, sizeof(buffer));
 					strlcat(buffer, "\r", sizeof(buffer));
 				}
-				page_string(ch->desc, buffer, 0);
+				/* 1: 내용을 복사해 둔다. 0이면 사라진 지역 버퍼를 다음 쪽에서 읽는다, 2026-12-14 */
+				page_string(ch->desc, buffer, 1);
 				return;
 			} else if (bot >= top) {
 				send_to_char("There is no help on that word.\n\r", ch);
@@ -1806,7 +1808,7 @@ void do_news(struct char_data *ch, char *argument, int cmd)
 	load_news_if_changed(); // 파일 확인 및 로딩 (변경된 경우에만 실제로 읽음)
 
 	if(news_content) 
-		page_string(ch->desc, news_content, 0); // send_to_char(news_content, ch);
+		page_string(ch->desc, news_content, 1); /* 읽는 도중 파일이 갱신되면 news_content가 해제되므로 복사해 둔다, 2026-12-14 */
 	else
 		page_string(ch->desc, news, 0); // send_to_char(news_content, ch);
 
