@@ -1040,9 +1040,10 @@ void spell_enchant_armor(byte level, struct char_data *ch,
 					act("Ba..n..$p nearly explodes, but quiet.",
 					    FALSE, ch, obj, 0, TO_CHAR);
 				} else {
-					extract_obj(obj);
+					/* 이름을 먼저 출력하고 없앤다. 예전엔 해제된 아이템을 읽었다, 2026-12-14 */
 					act("BANG!!!! $p explodes. It hurts!",
 					    FALSE, ch, obj, 0, TO_CHAR);
+					extract_obj(obj);
 					GET_MANA(ch) -= GET_MANA(ch) /
 									      number(5, 20);
 				}
@@ -1137,9 +1138,10 @@ void spell_pray_for_armor(byte level, struct char_data *ch,
 					act("Ba..n..$p nearly explodes, but quiet.",
 					    FALSE, ch, obj, 0, TO_CHAR);
 				} else {
-					extract_obj(obj);
+					/* 이름을 먼저 출력하고 없앤다. 예전엔 해제된 아이템을 읽었다, 2026-12-14 */
 					act("BANG!!!! $p explodes. It hurts!",
 					    FALSE, ch, obj, 0, TO_CHAR);
+					extract_obj(obj);
 					GET_MANA(ch) -= GET_MANA(ch) / number(5, 20);
 				}
 			}
@@ -1496,7 +1498,8 @@ void spell_remove_poison(byte level, struct char_data *ch,
 	} else {
 		if ((obj->obj_flags.type_flag == ITEM_DRINKCON) ||
 		    (obj->obj_flags.type_flag == ITEM_FOOD)) {
-			INCREASE_SKILLED2(ch, victim, SPELL_REMOVE_POISON);
+			/* 물건에 걸면 victim이 NULL이라 서버가 죽었다, 2026-12-14 */
+			INCREASE_SKILLED2(ch, ch, SPELL_REMOVE_POISON);
 			obj->obj_flags.value[3] = 0;
 			act("The $p steams briefly.", FALSE, ch, obj, 0, TO_CHAR);
 		}

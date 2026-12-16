@@ -330,6 +330,7 @@ void die(struct char_data *ch, int level, struct char_data *who)
 	
     /* 시체 이동을 위한 변수 선언 */
     bool died_in_challenge_room = FALSE;
+    bool was_npc;
 	char ch_name[MAX_INPUT_LENGTH]; // raw_kill 전에 캐릭터 이름을 기억
 
 	if (!ch) return; // 안전장치: ch가 없으면 바로 리턴
@@ -502,10 +503,11 @@ void die(struct char_data *ch, int level, struct char_data *who)
         }    /* Challenge Room Quest Completion Check -- END */
     }
 
+    was_npc = IS_NPC(ch);	/* raw_kill 뒤에는 ch를 읽지 않는다(NPC는 extract됨), 2026-11-24 */
     raw_kill(ch, level);
 
     /* 도전의 방에서 사망한 플레이어 시체는 Quest Room으로 이동 */
-    if (died_in_challenge_room && !IS_NPC(ch)) {
+    if (died_in_challenge_room && !was_npc) {
         struct obj_data *corpse, *next_corpse;
         int quest_room_rnum = real_room(VNUM_ROOM_QUESTROOM); 
         
@@ -1485,6 +1487,8 @@ void perform_violence(void)
 
             /* 기본 공격 */
             hit(ch, ch->specials.fighting, TYPE_UNDEFINED);
+            /* 반사 피해로 ch가 죽어도 extract_char가 fighting을 0으로 만들고 해제는 펄스 끝으로 미루므로
+               아래 fighting 검사가 안전하다(예전엔 해제된 ch를 읽었음), 2026-11-24 */
             if (!ch->specials.fighting) continue;
 
             /* PC */

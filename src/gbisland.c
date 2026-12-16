@@ -103,7 +103,7 @@ void gbisland_move_seashore(struct char_data *ch)
 int gbisland_sea(struct char_data *ch, int cmd, char *arg)
 {
 	int was_in;
-	struct follow_type *k;
+	struct follow_type *k, *next_k;
 
 	/* cmd==2, "east" */
 	/* cmd==151, "flee" */
@@ -119,7 +119,9 @@ int gbisland_sea(struct char_data *ch, int cmd, char *arg)
 	}
 
 	if (ch->followers) {
-		for (k = ch->followers; k; k = k->next) {
+		/* gbisland_move_seashore에서 일행이 죽으면 k가 해제되므로 다음 것을 먼저 저장한다, 2026-12-14 */
+		for (k = ch->followers; k; k = next_k) {
+			next_k = k->next;
 			if ((was_in == k->follower->in_room) &&
 			    (GET_POS(k->follower) >= POSITION_STANDING)) {
 				act("You follow $N.", FALSE, k->follower, 0,
@@ -418,7 +420,7 @@ int gbisland_carpie(struct char_data *ch, int cmd, char *arg)
 {
 	int room;
 	struct char_data *victim;
-	struct affected_type *af;
+	struct affected_type *af, *next_af;
 
 	if (cmd)
 		return FALSE;
@@ -430,7 +432,8 @@ int gbisland_carpie(struct char_data *ch, int cmd, char *arg)
 	for (victim = character_list; victim; victim = victim->next) {
 		if (victim->in_room == room) {
 			if (GET_POS(victim) == POSITION_SLEEPING) {
-				for (af = victim->affected; af; af = af->next) {
+				for (af = victim->affected; af; af = next_af) {
+					next_af = af->next;	/* affect_remove가 af를 해제한다, 2026-12-14 */
 					if (af->type == SPELL_SLEEP) {
 						affect_remove(victim, af);
 					}

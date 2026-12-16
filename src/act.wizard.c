@@ -393,7 +393,7 @@ void do_flick(struct char_data *ch, char *argument, int cmd)
 
 void do_force(struct char_data *ch, char *argument, int cmd)
 {
-	struct descriptor_data *i;
+	struct descriptor_data *i, *next_i;
 	struct char_data *vict;
 	char name[100], to_force[100], buf[200];
 	int diff;
@@ -428,11 +428,13 @@ void do_force(struct char_data *ch, char *argument, int cmd)
 			send_to_char("Force all's are a bad idea these days.\n\r", ch);
 			return;
 		}
-		for (i = descriptor_list; i; i = i->next)
+		for (i = descriptor_list; i; i = next_i) {
+			next_i = i->next;	/* quit을 시키면 i가 해제된다, 2026-12-14 */
 			if (i->character != ch && !i->connected) {
 				vict = i->character;
 				command_interpreter(vict, to_force);
 			}
+		}
 		send_to_char("Ok.\n\r", ch);
 	}
 }
@@ -682,7 +684,7 @@ void do_noaffect(struct char_data *ch, char *argument, int cmd)
 {
 	struct char_data *vict;
 	struct obj_data *dummy;
-	struct affected_type *hjp;
+	struct affected_type *hjp, *next_hjp;
 	char buf[MAX_INPUT_LENGTH];
 
 	if (IS_NPC(ch)) return;
@@ -701,8 +703,10 @@ void do_noaffect(struct char_data *ch, char *argument, int cmd)
 			    vict, TO_CHAR);
 		else {
 			send_to_char("You are normal again.\n\r", vict);
-			for (hjp = vict->affected; hjp; hjp = hjp->next)
+			for (hjp = vict->affected; hjp; hjp = next_hjp) {
+				next_hjp = hjp->next;	/* affect_remove가 hjp를 해제한다, 2026-12-14 */
 				affect_remove(vict, hjp);
+			}
 		}
 	}
 	send_to_char("Ok.\n\r", ch);
@@ -929,6 +933,18 @@ void do_return(struct char_data *ch, char *argument, int cmd)
 		return;
 	} else {
 		send_to_char("You return to your originaly body.\n\r", ch);
+
+		/*
+		 * snoop 포인터는 캐릭터를 가리킨다. switch한 몹을 다른 신이 snoop하던 중에
+		 * return하면 그 신의 snooping이 desc 없는 몹을 가리킨 채 남아, 다시 snoop하거나
+		 * quit할 때 snooping->desc(NULL)를 읽어 서버가 죽었다. 원래 몸으로 옮긴다, 2026-11-25
+		 */
+		if (ch->desc->snoop.snoop_by && ch->desc->snoop.snoop_by->desc &&
+		    ch->desc->snoop.snoop_by->desc->snoop.snooping == ch)
+			ch->desc->snoop.snoop_by->desc->snoop.snooping = ch->desc->original;
+		if (ch->desc->snoop.snooping && ch->desc->snoop.snooping->desc &&
+		    ch->desc->snoop.snooping->desc->snoop.snoop_by == ch)
+			ch->desc->snoop.snooping->desc->snoop.snoop_by = ch->desc->original;
 
 		ch->desc->character = ch->desc->original;
 		ch->desc->original = 0;
@@ -1347,7 +1363,8 @@ void do_snoop(struct char_data *ch, char *argument, int cmd)
 		send_to_char("Busy already. \n\r", ch);
 		return;
 	}
-	diff = GET_LEVEL(victim) - GET_LEVEL(ch);
+	/* 몹에 switch한 신은 몹 레벨이 아니라 원래 캐릭터 레벨로 비교한다, 2026-11-25 */
+	diff = GET_LEVEL(victim->desc->original ? victim->desc->original : victim) - GET_LEVEL(ch);
 	if (diff >= 0) {
 		send_to_char("You failed.\n\r", ch);
 		return;
@@ -1524,10 +1541,9 @@ void perform_stat_char(struct char_data *ch, struct char_data *k, char *buf, siz
     SAFE_PRINTF("Class: %s  Level [%d] Alignment[%d]\n\r", sbuf2, k->player.level, k->specials.alignment);
 
     /* 시간 출력 안전하게 처리 */
-    t = k->player.time.birth;
-    SAFE_PRINTF("Birth: %.24s, Logon: ", ctime((time_t *)&t));
-    t = k->player.time.logon;
-    SAFE_PRINTF("%.24s", ctime((time_t *)&t));
+    /* int 변수를 time_t로 읽어 스택 4바이트를 더 읽던 것을 고침, 2026-12-14 */
+    SAFE_PRINTF("Birth: %.24s, Logon: ", ctime(&k->player.time.birth));
+    SAFE_PRINTF("%.24s", ctime(&k->player.time.logon));
 
     t = k->player.time.played;
     i = t % 86400;

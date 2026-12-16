@@ -482,18 +482,33 @@ void point_update(void)
     struct char_data *i, *next_dude;
     struct obj_data *j, *next_thing, *jj, *next_thing2;
     char buf[100];
+    int drop_room;
     
+    int gain;
+
     /* characters */
+    /*
+     * 재생량은 변수에 한 번만 받아서 더한다, 2026-11-24
+     * 예전 MIN(GET_HIT(i) + hit_gain(i), hit_limit(i))은 매크로라 hit_gain을 두 번 불렀다.
+     * hit_gain이 독 피해를 GET_HIT에 직접 빼므로, 최대치 미만이면 독 피해가 두 번 들어가고
+     * 최대치 근처면 hit_limit으로 덮어써져 독 피해가 사라졌다.
+     */
     for (i = character_list; i; i = next_dude) {
         next_dude = i->next;
         if (GET_POS(i) > POSITION_STUNNED) {
-            GET_HIT(i) = MIN(GET_HIT(i) + hit_gain(i), hit_limit(i));
-            GET_MANA(i) = MIN(GET_MANA(i) + mana_gain(i), mana_limit(i));
-            GET_MOVE(i) = MIN(GET_MOVE(i) + move_gain(i), move_limit(i));
+            gain = hit_gain(i);	/* 독 피해가 여기서 GET_HIT에 반영됨 */
+            GET_HIT(i) = MIN(GET_HIT(i) + gain, hit_limit(i));
+            gain = mana_gain(i);
+            GET_MANA(i) = MIN(GET_MANA(i) + gain, mana_limit(i));
+            gain = move_gain(i);
+            GET_MOVE(i) = MIN(GET_MOVE(i) + gain, move_limit(i));
         } else if (GET_POS(i) == POSITION_STUNNED) {
-            GET_HIT(i) = MIN(GET_HIT(i) + hit_gain(i), hit_limit(i));
-            GET_MANA(i) = MIN(GET_MANA(i) + mana_gain(i), mana_limit(i));
-            GET_MOVE(i) = MIN(GET_MOVE(i) + move_gain(i), move_limit(i));
+            gain = hit_gain(i);
+            GET_HIT(i) = MIN(GET_HIT(i) + gain, hit_limit(i));
+            gain = mana_gain(i);
+            GET_MANA(i) = MIN(GET_MANA(i) + gain, mana_limit(i));
+            gain = move_gain(i);
+            GET_MOVE(i) = MIN(GET_MOVE(i) + gain, move_limit(i));
             update_pos(i);
         } else if (GET_POS(i) == POSITION_INCAP)
             damage(i, i, 1, TYPE_SUFFERING);
@@ -602,6 +617,15 @@ void point_update(void)
                         TRUE, world[j->in_room].people, j, 0, TO_CHAR);
                 }
 
+                /* 시체를 든 채 quit한 사람은 in_room이 NOWHERE다. 그대로 쓰면 world[-1]에 써서
+                 * 메모리가 망가지므로 내용물을 림보로 보낸다, 2026-12-14 */
+                drop_room = NOWHERE;
+                if (j->carried_by) {
+                    drop_room = j->carried_by->in_room;
+                    if (drop_room == NOWHERE)
+                        drop_room = real_room(VNUM_ROOM_LIMBO);
+                }
+
                 for (jj = j->contains; jj; jj = next_thing2) {
                     next_thing2 = jj->next_content; /* Next in inventory */
                     obj_from_obj(jj);
@@ -610,16 +634,16 @@ void point_update(void)
                     if ((GET_ITEM_TYPE(j) == ITEM_CONTAINER) && (j->obj_flags.value[3] == 2)) {
                         if (j->in_obj)
                             obj_to_obj(jj, j->in_obj);
-                        else if (j->carried_by)
-                            obj_to_room(jj, j->carried_by->in_room);
+                        else if (drop_room != NOWHERE)
+                            obj_to_room(jj, drop_room);
                         else if (j->in_room != NOWHERE)
                             obj_to_room(jj, j->in_room);
                     } else {
                         if ((GET_ITEM_TYPE(jj) == ITEM_CONTAINER) && (jj->obj_flags.value[3])) {
                             if (j->in_obj)
                                 obj_to_obj(jj, j->in_obj);
-                            else if (j->carried_by)
-                                obj_to_room(jj, j->carried_by->in_room);
+                            else if (drop_room != NOWHERE)
+                                obj_to_room(jj, drop_room);
                             else if (j->in_room != NOWHERE)
                                 obj_to_room(jj, j->in_room);
                         }

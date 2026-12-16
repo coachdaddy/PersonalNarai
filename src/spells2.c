@@ -912,7 +912,9 @@ void cast_poison(byte level, struct char_data *ch, char *arg, int type,
 {
 	switch (type) {
 	case SPELL_TYPE_SPELL:
-		INCREASE_SKILLED2(ch, tar_ch, SPELL_POISON);
+		/* 물건에 걸면 tar_ch가 NULL이라 서버가 죽었다(물건 쪽 숙련은 spell_poison에서 올린다), 2026-12-14 */
+		if (tar_ch)
+			INCREASE_SKILLED2(ch, tar_ch, SPELL_POISON);
 		spell_poison(level, ch, tar_ch, tar_obj);
 		break;
 	case SPELL_TYPE_POTION:
